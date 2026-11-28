@@ -25,6 +25,9 @@ jobs:
         echo "version=$VERSION" >> $GITHUB_OUTPUT
     - name: Build
       run: chmod +x ./build_linux.sh && ./build_linux.sh
+    # The file stores against real servers (RustFS for S3, OpenSSH for SFTP) in containers.
+    - name: Test
+      run: dotnet test FileUpload.Tests/FileUpload.Tests.csproj --configuration Release
     - name: Archive artifacts x64 linux
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
       with:

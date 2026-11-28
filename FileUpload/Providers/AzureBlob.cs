@@ -39,7 +39,9 @@ public class AzureBlob : IFileProvider
         var client = container.GetBlobClient(blobName);
 
         // Create or overwrite the "blobName" blob with contents from a local file.
-        await client.UploadAsync(input);
+        // The SDK uploads a stream in blocks, so a file of any size passes through in bounded
+        // memory. Overwrite, as the comment above always said it did.
+        await client.UploadAsync(input, overwrite: true);
     }
 
     public void Dispose()
@@ -55,8 +57,10 @@ public class AzureBlob : IFileProvider
         // Create the blob client.
         blobClient = new BlobServiceClient(storageConnectionString);
 
-        // Retrieve reference to a previously created container.
-        container = await blobClient.CreateBlobContainerAsync(containerName);
+        // The container, created when missing. CreateBlobContainerAsync throws when it already
+        // exists, which failed every run after the first.
+        container = blobClient.GetBlobContainerClient(containerName);
+        await container.CreateIfNotExistsAsync();
 
         isLoggedIn = true;
     }
