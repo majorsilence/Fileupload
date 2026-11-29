@@ -40,6 +40,12 @@ internal class Program
         var sftpPassword = string.Empty;
         var sftpHost = string.Empty;
         var sftpPort = string.Empty;
+        var sftpHostKey = string.Empty;
+        var sftpPrivateKey = string.Empty;
+        var sftpPrivateKeyPassphrase = string.Empty;
+        var sftpDirect = false;
+        // FILE SYSTEM
+        var fsRoot = string.Empty;
         // AZURE
         var azureConnectionString = string.Empty;
         var azureContainer = string.Empty;
@@ -85,6 +91,26 @@ internal class Program
             else if (args[i] == "--sftpport")
             {
                 sftpPort = args[i + 1];
+            }
+            else if (args[i] == "--sftphostkey")
+            {
+                sftpHostKey = args[i + 1];
+            }
+            else if (args[i] == "--sftpprivatekey")
+            {
+                sftpPrivateKey = args[i + 1];
+            }
+            else if (args[i] == "--sftpprivatekeypassphrase")
+            {
+                sftpPrivateKeyPassphrase = args[i + 1];
+            }
+            else if (args[i] == "--sftp-direct")
+            {
+                sftpDirect = true;
+            }
+            else if (args[i] == "--fsroot")
+            {
+                fsRoot = args[i + 1];
             }
             else if (args[i] == "--azureconnectionstring")
             {
@@ -132,11 +158,19 @@ internal class Program
         switch (provider)
         {
             case "sftp":
-                var host = sftpHost;
-                var port = Convert.ToInt32(sftpPort);
-                var username = sftpUsername;
-                var password = sftpPassword;
-                return new Sftp(host, port, username, password);
+                return new Sftp(new FileUpload.Storage.SftpFileStoreOptions
+                {
+                    Host = sftpHost,
+                    Port = string.IsNullOrWhiteSpace(sftpPort) ? 22 : Convert.ToInt32(sftpPort),
+                    Username = sftpUsername,
+                    Password = string.IsNullOrEmpty(sftpPassword) ? null : sftpPassword,
+                    PrivateKeyPath = string.IsNullOrEmpty(sftpPrivateKey) ? null : sftpPrivateKey,
+                    PrivateKeyPassphrase = string.IsNullOrEmpty(sftpPrivateKeyPassphrase) ? null : sftpPrivateKeyPassphrase,
+                    HostKeySha256 = string.IsNullOrEmpty(sftpHostKey) ? null : sftpHostKey,
+                    AtomicUpload = !sftpDirect
+                });
+            case "filesystem":
+                return new FileSystemProvider(fsRoot);
             case "azureblob":
                 var connectionString = azureConnectionString;
                 var container = azureContainer;
@@ -160,7 +194,7 @@ internal class Program
         Console.WriteLine("Select a provider");
         Console.WriteLine(
             "  --provider <the type> --sourcepath \"/path/to/local/file/to/upload/filename.ext\" --destpath \"/path/on/destination/server/filename.ext\"");
-        Console.WriteLine("  Available types:  sftp, azureblob, box, minio, s3");
+        Console.WriteLine("  Available types:  sftp, azureblob, box, minio, s3, filesystem");
         Console.WriteLine("  This tool defaults to uploading files.");
         Console.WriteLine("  To switch to downloads set --download");
         Console.WriteLine("");
@@ -168,7 +202,14 @@ internal class Program
         Console.WriteLine("  --sftpusername \"<username>\"");
         Console.WriteLine("  --sftppassword \"<password>\"");
         Console.WriteLine("  --sftphost \"<host>\"");
-        Console.WriteLine("  --sftpport <port>");
+        Console.WriteLine("  --sftpport <port>                       (default 22)");
+        Console.WriteLine("  --sftpprivatekey \"<path>\"              instead of, or as well as, a password");
+        Console.WriteLine("  --sftpprivatekeypassphrase \"<passphrase>\"");
+        Console.WriteLine("  --sftphostkey \"SHA256:...\"             the server's key fingerprint, as ssh-keygen -lf prints it;");
+        Console.WriteLine("                                          a server presenting another key is refused");
+        Console.WriteLine("  --sftp-direct                           write straight to the destination name, for servers");
+        Console.WriteLine("                                          that refuse renames (by default a file is written");
+        Console.WriteLine("                                          under a temporary name and renamed when complete)");
         Console.WriteLine("");
         Console.WriteLine("azureblob options");
         Console.WriteLine("  --azureconnectionstring \"<connectionstring>\"");
@@ -184,6 +225,11 @@ internal class Program
         Console.WriteLine("  --s3-connectionstring \"endpoint=play.min.io;accesskey=KEY;secretkey=SECRET;secure=true;region=us-east-1\"");
         Console.WriteLine("  --s3-bucket \"<bucket-name>\"");
         Console.WriteLine("  region defaults to us-east-1 if omitted");
+        Console.WriteLine("  optional: pathstyle=false;partsizemb=16;downloadchunkmb=64;createbucket=false");
+        Console.WriteLine("  uploads stream in parts, so files of any size use bounded memory");
+        Console.WriteLine("");
+        Console.WriteLine("filesystem options");
+        Console.WriteLine("  --fsroot \"<folder>\"                     a local folder or a mounted share");
         Console.WriteLine("");
         Console.WriteLine("Examples");
         Console.WriteLine("");
